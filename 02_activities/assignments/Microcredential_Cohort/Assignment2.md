@@ -57,7 +57,47 @@ The store wants to keep customer addresses. Propose two architectures for the CU
 **HINT:** search type 1 vs type 2 slowly changing dimensions. 
 
 ```
-Your answer...
+Architecture 1 – Overwrite (Type 1 SCD)
+CUSTOMER_ADDRESS stores only each customer's current address. When a customer
+moves, the existing row is updated in place and the old address is lost.
+
+Columns:
+  customer_address_id   PK
+  customer_id           FK -> CUSTOMER.customer_id (unique: one address per customer)
+  street_address
+  city
+  province
+  postal_code
+
+Relationship: CUSTOMER 1 : 1 CUSTOMER_ADDRESS
+Pros: simple, small table, always current.
+Cons: no history. You can't tell where a customer lived when they placed an
+earlier order.
+
+Architecture 2 – Retain changes (Type 2 SCD)
+CUSTOMER_ADDRESS keeps every address a customer has had. When a customer moves,
+the current row is closed (its effective_end_date is set and is_current = 0),
+and a new row is inserted with the new address.
+
+Columns:
+  customer_address_id   PK (surrogate key, new value for each version)
+  customer_id           FK -> CUSTOMER.customer_id
+  street_address
+  city
+  province
+  postal_code
+  effective_start_date  date the address became valid
+  effective_end_date    date it stopped being valid (NULL or 9999-12-31 for current row)
+  is_current            1 = current address, 0 = historical
+
+Relationship: CUSTOMER 1 : M CUSTOMER_ADDRESS
+Pros: full history. Each order can be matched to the address that was valid on
+its order date.
+Cons: larger table. Queries for the current address must filter on
+is_current = 1.
+
+Answer: The overwrite architecture is Type 1. The architecture that retains
+changes is Type 2.
 ```
 
 ***
